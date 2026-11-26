@@ -146,12 +146,18 @@ object LogisticFE {
   def rowLoglik(y: Double, n: Double, eta: Double): Double = y * eta - n * log1pExp(eta)
 
   /** Pass A of the specification (§6, steps 1 and 2) at (γ, β); `gamma` holds the block's providers. */
-  def schur(rows: RowsView, gamma: Array[Double], beta: Array[Double]): Schur = {
+  def schur(
+      rows: RowsView,
+      gamma: Array[Double],
+      beta: Array[Double],
+      moments: Boolean = true
+  ): Schur = {
     val p = rows.p
     val pi = new Array[Double](rows.rows)
     val q = new Array[Double](rows.rows)
-    val s = new ChunkedVector(Moments.packedLength(p))
-    val r = new Accumulator(p)
+    // Without the moments (D-84): the same provider sums in the same order, so ℓ and the score term to the bit.
+    val s = if (moments) new ChunkedVector(Moments.packedLength(p)) else null
+    val r = if (moments) new Accumulator(p) else null
     val scoreTerm = new NeumaierSum
     val loglik = new NeumaierSum
     val provider = new ProviderSums(p)
@@ -159,10 +165,11 @@ object LogisticFE {
     while (k < rows.providers) {
       provider.accumulate(rows, k, gamma(k), beta, pi, q, floored = true, loglik)
       scoreTerm.add(provider.g * provider.g / provider.h)
-      centeredInto(rows, k, provider.xbar, pi, q, s, r)
+      if (moments) centeredInto(rows, k, provider.xbar, pi, q, s, r)
       k += 1
     }
-    Schur(s.values, r.values, scoreTerm.value, loglik.value)
+    if (moments) Schur(s.values, r.values, scoreTerm.value, loglik.value)
+    else Schur(Array.emptyDoubleArray, Array.emptyDoubleArray, scoreTerm.value, loglik.value)
   }
 
   /** One block's part of a profile-likelihood pass (docs/spec/logistic/profile-newton.md §3, D-83): the providers'
@@ -193,7 +200,8 @@ object LogisticFE {
       gamma: Array[Double],
       beta: Array[Double],
       median: Double,
-      bound: Double
+      bound: Double,
+      moments: Boolean = true
   ): ProfileBlock = {
     val lower = median - bound
     val upper = median + bound
@@ -269,7 +277,7 @@ object LogisticFE {
       held(k) = if (solved(k) == lower) -1 else if (solved(k) == upper) 1 else 0
       k += 1
     }
-    ProfileBlock(schur(rows, solved, beta), solved, held, innerSteps, capped)
+    ProfileBlock(schur(rows, solved, beta, moments), solved, held, innerSteps, capped)
   }
 
   /** Pass B (§6, steps 3 and 5): Δγⱼ = gⱼ/hⱼ − x̄ⱼᵀΔβ for the block's providers and ℓ at

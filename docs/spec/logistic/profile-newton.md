@@ -121,7 +121,8 @@ provider without events.
   (OI-122).
 - They return pass A's partials, reduced in groups (step 1), and the solved γ: m numbers, as pass B returns Δγ now.
 
-**Per iteration.** One pass, plus one per rejected trial. There is no pass B and no Δγ. SerBIN takes two passes,
+**Per iteration.** One pass, plus one per rejected trial. The last pass forms no S and r (§13, D-84). There is no
+pass B and no Δγ. SerBIN takes two passes,
 plus one per eight rejected step lengths.
 
 **Compute per pass.**
@@ -282,7 +283,7 @@ the maintainer's sign-off. The default-tolerance comparisons of §9 are stated a
 - **CPU.** 1.19 times less where SerBIN took 5 iterations, and equal at 4, because a profile pass costs a pass A. The
   last pass forms S and r that nothing uses (OI-127).
 
-## 13. D-84 (Proposed, round 204): the last pass without S and r
+## 13. D-84 (Accepted 2026-11-26; built in round 205): the last pass without S and r
 
 **The problem** (OI-127). On the cluster (round 201), a profile pass costs what pass A does, 32 to 37 µs per row at 180
 features, and pass B 7 to 8. So the profile method's 5 passes for 4 iterations cost about SerBIN's 4 pass A and 4 pass
@@ -330,3 +331,14 @@ B. The last of the 5 is the trial at the converged β, and it forms S and r that
 2. After approval, the build: the prototype's code and tests, and `compare_newton.py` counting
    `logistic.profile-final` among the Newton passes.
 3. The held cluster comparison.
+
+**As built (round 205).**
+- **The code.** Round 204's prototype, unchanged:
+  - `kernels.LogisticFE.schur(…, moments)` and `profile(…, moments)`;
+  - `ProfilePasses.solve(…, moments)`, the loop's final-trial test, and its guard;
+  - `InMemoryProfilePasses`;
+  - the engine's `ProfileSum(p, moments)` and `SparkProfilePasses`, which tags the pass `logistic.profile-final`.
+- **The tests.** `ProfileNewtonSuite`'s bitwise test, and a `PerfJobSuite` test: a profile fit's report shows one
+  `logistic.profile-final` pass, and as many `logistic.profile` passes as iterations.
+- **The script.** `compare_newton.py` counts the final pass among the Newton passes.
+- **Bits.** The golden manifest is unchanged.

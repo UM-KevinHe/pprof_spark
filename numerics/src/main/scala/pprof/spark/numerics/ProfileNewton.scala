@@ -16,7 +16,13 @@ final case class ProfilePass(
 
 /** The pass at β: each provider's intercept solved within [median − bound, median + bound] from `gamma`. */
 trait ProfilePasses {
-  def solve(gamma: Array[Double], beta: Array[Double], median: Double, bound: Double): ProfilePass
+  def solve(
+      gamma: Array[Double],
+      beta: Array[Double],
+      median: Double,
+      bound: Double,
+      moments: Boolean = true
+  ): ProfilePass
 }
 
 /** SerBIN's result type, with the profile method's inner Newton steps and capped solves over the whole fit (§7). */
@@ -69,6 +75,7 @@ object ProfileNewton {
     while (running) {
       iteration += 1
       val schur = current.schur
+      require(schur.packed.nonEmpty, "an iteration followed a pass without S and r (D-84)")
       val factor = Cholesky.factor(schur.packed, p, aliasTolerance)
       if (!factor.isFullRank) throw new AliasedException(factor.aliased)
       val deltaBeta = factor.solve(schur.rhs)
@@ -85,7 +92,15 @@ object ProfileNewton {
       var accepted: ProfilePass = null
       while (accepted == null) {
         val trial = Array.tabulate(p)(k => beta(k) + step * deltaBeta(k))
-        val pass = passes.solve(current.gamma, trial, median, options.bound)
+        // A trial whose change in β is below tol ends the loop when accepted, so its pass needs no S and r (D-84).
+        var moved = 0.0
+        var i = 0
+        while (i < p) {
+          moved = math.max(moved, math.abs(beta(i) - trial(i)))
+          i += 1
+        }
+        val last = if (options.backtrack) moved < options.tol else moved <= options.tol
+        val pass = passes.solve(current.gamma, trial, median, options.bound, moments = !last)
         evaluated += 1
         innerSteps += pass.innerSteps
         capped += pass.capped
@@ -146,7 +161,8 @@ final class InMemoryProfilePasses(blocks: Seq[LogisticFE.RowsView]) extends Prof
       gamma: Array[Double],
       beta: Array[Double],
       median: Double,
-      bound: Double
+      bound: Double,
+      moments: Boolean
   ): ProfilePass = {
     count += 1
     val parts = blocks.indices.map { b =>
@@ -155,7 +171,8 @@ final class InMemoryProfilePasses(blocks: Seq[LogisticFE.RowsView]) extends Prof
         java.util.Arrays.copyOfRange(gamma, offsets(b), offsets(b + 1)),
         beta,
         median,
-        bound
+        bound,
+        moments
       )
     }
     val p = beta.length
@@ -164,13 +181,20 @@ final class InMemoryProfilePasses(blocks: Seq[LogisticFE.RowsView]) extends Prof
     val term = new NeumaierSum
     val loglik = new NeumaierSum
     parts.foreach { part =>
-      s.add(part.schur.packed)
-      r.add(part.schur.rhs)
+      if (moments) {
+        s.add(part.schur.packed)
+        r.add(part.schur.rhs)
+      }
       term.add(part.schur.scoreTerm)
       loglik.add(part.schur.loglik)
     }
     ProfilePass(
-      LogisticFE.Schur(s.values, r.values, term.value, loglik.value),
+      LogisticFE.Schur(
+        if (moments) s.values else Array.emptyDoubleArray,
+        if (moments) r.values else Array.emptyDoubleArray,
+        term.value,
+        loglik.value
+      ),
       parts.flatMap(_.gamma).toArray,
       parts.flatMap(_.held).toArray,
       parts.map(_.innerSteps).sum,

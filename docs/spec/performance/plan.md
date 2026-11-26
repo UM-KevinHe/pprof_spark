@@ -284,7 +284,7 @@ Step 1 addresses OI-02 and part of OI-30.
     fixture in round 197; X-051 approved in round 198; its build in round 199; its exit's runbook in round 200; its exit
     measured in round 201: passes 37% to 50% fewer, the same fit, CPU equal at 4 iterations (OI-127); fit
     times to be measured with the cluster held at 10 executors (round 203). D-84, the last pass without S and
-    r (OI-127), proposed in round 204.
+    r (OI-127), proposed in round 204, approved and built in round 205.
 - **Step 6** takes up OI-66 and OI-61.
 
 ## 5. Benchmark grid

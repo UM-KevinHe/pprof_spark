@@ -26,29 +26,46 @@ private[logistic] final class SchurSum(p: Int) {
 }
 
 /** A reduction group's profile pass: pass A's sums as `SchurSum` adds them, and its blocks' intercepts in block order. */
-private[logistic] final class ProfileSum(p: Int) {
-  private val schur = new SchurSum(p)
+private[logistic] final class ProfileSum(p: Int, moments: Boolean = true) {
+  private val schur = if (moments) new SchurSum(p) else null
+  // Without the moments (D-84), ℓ and the score term in the order SchurSum adds them, so the same to the bit.
+  private val term = new NeumaierSum
+  private val loglik = new NeumaierSum
   private val blocks = Vector.newBuilder[(Int, Array[Double], Array[Int])]
   private var innerSteps = 0L
   private var capped = 0
 
   def add(blockId: Int, part: pprof.spark.numerics.kernels.LogisticFE.ProfileBlock): Unit = {
-    schur.add(
-      LogisticSchurPartial(
-        blockId,
-        part.schur.packed,
-        part.schur.rhs,
-        part.schur.scoreTerm,
-        part.schur.loglik
+    if (moments)
+      schur.add(
+        LogisticSchurPartial(
+          blockId,
+          part.schur.packed,
+          part.schur.rhs,
+          part.schur.scoreTerm,
+          part.schur.loglik
+        )
       )
-    )
+    else {
+      term.add(part.schur.scoreTerm)
+      loglik.add(part.schur.loglik)
+    }
     blocks += ((blockId, part.gamma, part.held))
     innerSteps += part.innerSteps
     capped += part.capped
   }
 
   def partial(group: Int): LogisticProfilePartial = {
-    val s = schur.partial(group)
+    val s =
+      if (moments) schur.partial(group)
+      else
+        LogisticSchurPartial(
+          group,
+          Array.emptyDoubleArray,
+          Array.emptyDoubleArray,
+          term.value,
+          loglik.value
+        )
     val parts = blocks.result()
     LogisticProfilePartial(
       group,

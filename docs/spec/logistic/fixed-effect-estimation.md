@@ -251,7 +251,8 @@ rejected trial:
 - there is no pass B.
 
 The intercepts that the bound held are set to the final median ∓ the bound after the last pass (profile-newton.md
-§12).
+§12). Since round 205 (D-84), the last pass, whose trial ends the loop, forms no S and r, and is tagged
+`logistic.profile-final`.
 
 ## 12. Validation plan
 

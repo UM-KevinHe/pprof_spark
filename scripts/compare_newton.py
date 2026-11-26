@@ -25,7 +25,7 @@ import os
 import statistics
 import sys
 
-PASSES = ("pprof.logistic.pass-a", "pprof.logistic.pass-b", "pprof.logistic.profile")
+PASSES = ("pprof.logistic.pass-a", "pprof.logistic.pass-b", "pprof.logistic.profile", "pprof.logistic.profile-final")
 CONF = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "testkit", "src", "main", "resources",
                     "tolerances.conf")
 
@@ -185,7 +185,9 @@ def self_test():
                         "recording": {"sites": sites, "executors_min": executors[0], "executors_max": executors[1]}}}
 
     serbin = report(None, [("pprof.logistic.pass-a", 5, 5000), ("pprof.logistic.pass-b", 5, 1000)], [0.5, -0.3])
-    close = report("profile", [("pprof.logistic.profile", 5, 4000)], [0.5 + 1e-12, -0.3])
+    # The profile method's last pass, without S and r, has a tag of its own (D-84) and counts among the passes.
+    close = report("profile", [("pprof.logistic.profile", 4, 3700), ("pprof.logistic.profile-final", 1, 300)],
+                   [0.5 + 1e-12, -0.3])
     far = report("profile", [("pprof.logistic.profile", 5, 4000)], [0.5 + 1e-6, -0.3])
     lines = []
     assert compare([serbin, close], out=lines.append, conf=conf) == {"p": True}

@@ -228,6 +228,43 @@ Smaller items alongside: OI-86, the OI-65 and OI-66 addenda, OI-91.
 
 ## Round log
 
+## Round 205 (2026-11-26): D-84 approved and built
+
+- Round 204 is on `main` as `52f3b63`. The maintainer approved D-84 ("approve D-84").
+- **The code** is round 204's prototype, unchanged: the uncommitted diff matched the saved
+  `/home/claude/r204-prototype.diff` byte for byte.
+  - **The kernel.** `kernels.LogisticFE.schur(rows, gamma, beta, moments)` runs the same provider loop and skips
+    `centeredInto` without moments, so ℓ and the score term are the same to the bit. `profile(…, moments)` passes the
+    flag on.
+  - **The loop.** `ProfileNewton.fit` asks for a pass without moments when a trial's change in β, computed as its
+    criterion, is below `tol` (at most `tol` without backtracking). It requires S and r at the start of every
+    iteration.
+  - **The engine.** `ProfileSum(p, moments)` adds ℓ and the score term per block in `SchurSum`'s order.
+    `SparkProfilePasses` tags such passes `logistic.profile-final` and skips the reduction of S and r.
+- **Tests.**
+  - `ProfileNewtonSuite`'s test: the same bits with and without the light pass, under three option sets.
+  - A `PerfJobSuite` test: a small profile fit's report shows one `logistic.profile-final` pass, as many
+    `logistic.profile` passes as iterations, and no pass A or B.
+  - `compare_newton.py` counts `profile-final`, and its self-test includes one.
+- **Golden runs.** `GoldenRunsSuite` passes against `main`'s manifest, unchanged, 4 of 4. All 67 runs, the 15 of the profile
+  method among them, keep their bits with D-84 built.
+- **Specifications.** fixed-effect-estimation.md §11; profile-newton.md §6 and §13 (accepted, as built).
+- **Records.** DECISIONS (D-84 accepted); OI-127 closed; plan §4; STATUS.
+
+Evidence (assistant sandbox, JDK 17, Spark 4.1.0 in local mode):
+- **numerics** 125 tests, the bitwise test among them;
+- **engine** 661 tests in seven batches, and **app** 38;
+- **bench** 32, the final-pass tag test among them, and **testkit** 28;
+- **Python** 49 on PySpark 4.1.0;
+- **`GoldenRunsSuite`** 4 of 4 against the unchanged manifest;
+- **`compare_newton.py --self-test`**: OK.
+
+scalafmt is clean, and `check-engine-api.sh` passes with its self-test. The patch applies to a fresh clone of
+`main` with an identical tree. Not run here: sbt, Spark Connect, JDK 21, Spark 4.0.0's jars, and a cluster.
+
+**Next: the held cluster comparison.** N1 to N4 on round 205's build, with widget 6 `serbin,profile,profile,serbin`
+and widget 7 `10`, sending back every report line, as text files if possible.
+
 ## Round 204 (2026-11-26): D-84 proposed, the profile method's last pass without S and r
 
 - Round 203 is on `main` as `759ea70`. The maintainer asked for D-84 to be proposed before the held cluster rerun, so

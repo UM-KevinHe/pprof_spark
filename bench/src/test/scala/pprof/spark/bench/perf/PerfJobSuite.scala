@@ -173,6 +173,31 @@ class PerfJobSuite extends SparkSuite {
     )
   }
 
+  test("a profile fit's last pass, without S and r, is recorded under its own tag (D-84)") {
+    val path = Files.createTempDirectory("pprof-perf-final").resolve("point").toString
+    val options = Map(
+      "model" -> "logistic",
+      "path" -> path,
+      "rows" -> "2000",
+      "providers" -> "20",
+      "features" -> "3",
+      "newton" -> "profile"
+    )
+    val report = new ObjectMapper().readTree(PerfJob.run(spark, options).report)
+    val fit = report.get("fit")
+    assert(fit.get("converged").asBoolean(), fit.toString)
+    val sites = fit.get("recording").get("sites")
+    def executions(tag: String): Int =
+      (0 until sites.size)
+        .map(sites.get)
+        .filter(_.get("tags").asText() == tag)
+        .map(_.get("executions").asInt())
+        .sum
+    assertEquals(executions("pprof.logistic.profile-final"), 1)
+    assertEquals(executions("pprof.logistic.profile"), fit.get("iterations").asInt())
+    assertEquals(executions("pprof.logistic.pass-a") + executions("pprof.logistic.pass-b"), 0)
+  }
+
   test(
     "arguments: --model and --path are required, unknown ones are refused, counts may be written 5e6"
   ) {

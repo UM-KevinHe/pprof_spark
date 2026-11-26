@@ -103,9 +103,10 @@ with a fused pairwise cascade make determinism nearly free. There is no fast mod
 
 `.devcontainer/` provides JDK 21, the pinned sbt and Metals; CI remains the source of evidence.
 
-### D-84: The profile method's last pass without S and r (Proposed, round 204)
+### D-84: The profile method's last pass without S and r (Accepted: approved by the maintainer, 2026-11-26)
 
-Proposed for the maintainer's approval: `docs/spec/logistic/profile-newton.md` §13, OI-127's remedy.
+Proposed in round 204 and approved as written on 2026-11-26; built in round 205:
+`docs/spec/logistic/profile-newton.md` §13, OI-127's remedy.
 - **The rule.** A trial whose change in β is already below `tol` ends the loop when accepted. Its pass solves the
   intercepts and forms ℓ, exactly as pass A does, but not S and r, which nothing would use. It is tagged
   `logistic.profile-final`.

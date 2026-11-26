@@ -1051,11 +1051,12 @@ object LogisticFE {
         gamma: Array[Double],
         beta: Array[Double],
         median: Double,
-        bound: Double
+        bound: Double,
+        moments: Boolean
     ): ProfilePass = {
       val b = beta.clone()
       val effects = LogisticBlocks.effects(providersOfBlock, gamma)
-      val (folds, width, med, limit) = (groups, p, median, bound)
+      val (folds, width, med, limit, full) = (groups, p, median, bound, moments)
       val parts = records
         .mapPartitions((chunks: Iterator[LogisticChunk]) =>
           GroupFold(
@@ -1063,13 +1064,16 @@ object LogisticFE {
             (block: LogisticBlock) => block.blockId,
             folds
           )(
-            new ProfileSum(width)
+            new ProfileSum(width, full)
           ) { (sum, block) =>
-            sum
-              .add(block.blockId, Kernel.profile(block.rows, effects(block.blockId), b, med, limit))
+            sum.add(
+              block.blockId,
+              Kernel.profile(block.rows, effects(block.blockId), b, med, limit, full)
+            )
           }.map { case (group, sum) => sum.partial(group) }
         )(Encoders.product[LogisticProfilePartial])
-        .collectAs("logistic.profile")
+        // The last pass, without S and r, carries its own tag so that reports show its cost (D-84).
+        .collectAs(if (moments) "logistic.profile" else "logistic.profile-final")
         .sortBy(_.blockId)
         .toSeq
       val term = new NeumaierSum
@@ -1093,9 +1097,12 @@ object LogisticFE {
       }
       ProfilePass(
         Kernel.Schur(
-          OrderedReduction
-            .reduce(parts.map(part => part.blockId -> part.packed), Moments.packedLength(p)),
-          OrderedReduction.reduce(parts.map(part => part.blockId -> part.rhs), p),
+          if (moments)
+            OrderedReduction
+              .reduce(parts.map(part => part.blockId -> part.packed), Moments.packedLength(p))
+          else Array.emptyDoubleArray,
+          if (moments) OrderedReduction.reduce(parts.map(part => part.blockId -> part.rhs), p)
+          else Array.emptyDoubleArray,
           term.value,
           loglik.value
         ),

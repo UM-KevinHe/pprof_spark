@@ -116,4 +116,38 @@ class ProfileNewtonSuite extends FunSuite {
     )
     assertEquals(profile.capped, 0)
   }
+
+  test("D-84: passes without S and r once the step is below tol give the same fit to the bit") {
+    def bits(values: Array[Double]): Seq[Long] =
+      values.toSeq.map(java.lang.Double.doubleToRawLongBits)
+    final class Counted(inner: ProfilePasses, force: Boolean) extends ProfilePasses {
+      var light = 0
+      def solve(
+          gamma: Array[Double],
+          beta: Array[Double],
+          median: Double,
+          bound: Double,
+          moments: Boolean
+      ) = {
+        if (!moments) light += 1
+        inner.solve(gamma, beta, median, bound, moments || force)
+      }
+    }
+    for (
+      options <- Seq(SerbinOptions(), SerbinOptions(tol = 1e-12), SerbinOptions(backtrack = false))
+    ) {
+      val honoured = new Counted(new InMemoryProfilePasses(blocks), force = false)
+      val forced = new Counted(new InMemoryProfilePasses(blocks), force = true)
+      val a = ProfileNewton.fit(start, new Array[Double](p), honoured, options)
+      val b = ProfileNewton.fit(start, new Array[Double](p), forced, options)
+      assert(honoured.light >= 1, s"$options: no pass without S and r")
+      assertEquals(bits(a.result.beta), bits(b.result.beta))
+      assertEquals(bits(a.result.gamma), bits(b.result.gamma))
+      assertEquals(a.result.trace, b.result.trace)
+      assertEquals(
+        (a.result.iterations, a.result.converged, a.innerSteps),
+        (b.result.iterations, b.result.converged, b.innerSteps)
+      )
+    }
+  }
 }
