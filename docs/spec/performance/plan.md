@@ -284,7 +284,11 @@ Step 1 addresses OI-02 and part of OI-30.
     fixture in round 197; X-051 approved in round 198; its build in round 199; its exit's runbook in round 200; its exit
     measured in round 201: passes 37% to 50% fewer, the same fit, CPU equal at 4 iterations (OI-127); fit
     times to be measured with the cluster held at 10 executors (round 203). D-84, the last pass without S and
-    r (OI-127), proposed in round 204, approved and built in round 205.
+    r (OI-127), proposed in round 204, approved and built in round 205. The held comparison in round 206
+    (`perf-results.md`, 2026-11-30): the same fit, passes 5 against 8 or 10, Newton CPU 1.14 to 1.42 times less,
+    fits 8% shorter at 50M where every fit held 10 executors. Step 5's exit is met. D-85, SerBIN stays the default,
+    proposed in round 206 at the maintainer's direction; OI-128, the profile method's window on features far from
+    zero, open.
 - **Step 6** takes up OI-66 and OI-61.
 
 ## 5. Benchmark grid

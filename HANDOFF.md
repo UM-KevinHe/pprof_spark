@@ -228,6 +228,35 @@ Smaller items alongside: OI-86, the OI-65 and OI-66 addenda, OI-91.
 
 ## Round log
 
+## Round 206 (2026-11-30): step 5's exit on the held cluster; D-85 proposed
+
+- Round 205 is on `main` as `2c3cdcb`, with the delivered tree. The maintainer ran N1 to N4 on its build, widget 6
+  `serbin,profile,profile,serbin` and widget 7 `10`.
+- **The reports.** The first upload, the notebook's printed lines saved as files, had lost the middle of each point's
+  output: a cell keeps only the start and the end of its output, about 51 KB. The second, one file the maintainer
+  collected from the points' `reports/` folders, held all 16 lines. No cluster detail is recorded.
+- **The comparison** (`perf-results.md`, 2026-11-30). `compare_newton.py`: T-coef checked at 4 of 4 points, all pass.
+  - **The same fit.** ℓ identical to the bit; T-coef worst ratio 2.9·10⁻⁶ and |Δβ|/SE at most 2.1·10⁻¹²; T-var at
+    most 1.7·10⁻⁷; each method's two fits identical.
+  - **Passes and CPU.** 5 passes against 8, or 10 at 5M. Newton CPU 1.42 times less at 5M and 1.14 to 1.17 at 20M to
+    100M, as D-84 predicted; its final pass 4.6 to 4.9 µs per row. Fit CPU 22% less at 5M and 8% at 20M to 100M.
+  - **Fit time,** where every fit held 10 executors: 8% shorter at 50M (7% on fresh executors, 9% on warm ones), and
+    31% at 5M by the medians, where SerBIN's first fit ran on freshly added executors. Not compared at 20M and 100M.
+- **D-85** (DECISIONS, Proposed; profile-newton.md §14). The maintainer chose "keeping SerBIN as the default",
+  answering what D-85 should propose; it is written so and awaits his approval as written. No code changes.
+- **OI-128,** found reading the golden runs' iteration counts. The profile method takes 7 iterations on `lfe-shifted`
+  against SerBIN's 5, and both take 5 on `lfe-base`. Its window, the accepted pass's median ∓ 10, lags intercepts that
+  move with β by −x̄ᵀΔβ. A NumPy probe of §3, `docs/spec/logistic/probes/profile_window.py`, shows it, and a re-centred
+  window removes it (profile-newton.md §15).
+- **Also.** `perf-runbook.md`: the report collection cell, and what the hold showed. Plan §4; profile-newton.md §12
+  and §13 (D-84 measured); OI-123 (100M); STATUS.
+
+Evidence (assistant sandbox): documentation and a probe, with no change to code the build compiles. The probe's table
+and `compare_newton.py` on the 16 lines are in the round's evidence. The patch applies to a fresh clone of `main` with
+an identical tree; scalafmt is clean, and `check-engine-api.sh` passes with its self-test.
+
+**Next.** The maintainer's approval of D-85. Then OI-128's remedy as a proposal amending §3, or step 6 (plan §4).
+
 ## Round 205 (2026-11-26): D-84 approved and built
 
 - Round 204 is on `main` as `52f3b63`. The maintainer approved D-84 ("approve D-84").

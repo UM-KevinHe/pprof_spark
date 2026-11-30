@@ -11,6 +11,69 @@ Estimates and arithmetic are never entered here; they live in `docs/spec/perform
 
 The scale runs reported on 2026-11-13 used round 81's build (OI-103), so they are not entered.
 
+### 2026-11-30: step 5's exit on the held cluster (build `2c3cdcb`, round 205)
+
+**The runs.** Points 2, 4, 8 and 10 as N1 to N4 (perf-runbook, "Comparing the logistic Newton methods"), with widget 6
+set to `serbin,profile,profile,serbin` and widget 7 to `10`. Each method fitted each point twice, back to back on the
+same data: SerBIN first and last, the profile method second and third. Points 2 and 4 ran without
+`--check-partitions`. The production cluster: Spark 4.0, off-heap, autoscaling to 10 executors, held at 10 before each
+fit (round 203).
+
+**The figures.** Computed with `scripts/compare_newton.py` and a breakdown script from the 16 report lines, uploaded as
+one file collected from the points' `reports/` folders. A first upload, the notebook's printed lines, had lost the
+middle of each point's output (perf-runbook, "What to send back"). "Newton" means the iteration's passes: pass A and
+pass B, or the profile passes and the final pass (D-84). Each row gives the median of the method's two fits.
+
+| Point | Method | Iterations | Passes | Newton CPU | µs per row per pass | Newton reads | Fit CPU |
+|---|---|---|---|---|---|---|---|
+| 5M × 180 | SerBIN | 5 | 10 (5 A, 5 B) | 1,089 s | A 36.2, B 7.4 | 19.9 GB | 1,758 s |
+|  | profile | 4 | 5 (4, final 1) | 765 s | 37.0, final 4.9 | 9.9 GB | 1,376 s |
+| 20M × 180 | SerBIN | 4 | 8 (4 A, 4 B) | 3,472 s | A 36.3, B 7.1 | 63.4 GB | 5,994 s |
+|  | profile | 4 | 5 (4, final 1) | 3,051 s | 37.0, final 4.7 | 39.8 GB | 5,541 s |
+| 50M × 180 | SerBIN | 4 | 8 (4 A, 4 B) | 8,160 s | A 33.4, B 7.4 | 159.1 GB | 14,299 s |
+|  | profile | 4 | 5 (4, final 1) | 6,999 s | 33.8, final 4.7 | 99.4 GB | 13,091 s |
+| 100M × 180 | SerBIN | 4 | 8 (4 A, 4 B) | 16,642 s | A 32.2, B 9.4 | 302.0 GB | 29,214 s |
+|  | profile | 4 | 5 (4, final 1) | 14,590 s | 35.1, final 5.7 | 185.9 GB | 26,968 s |
+
+Fit times, with the executors during each fit:
+
+| Point | SerBIN, first | Profile, second | Profile, third | SerBIN, fourth | Compared |
+|---|---|---|---|---|---|
+| 5M × 180 | 104.5 s (10) | 62.2 s (10) | 57.3 s (10) | 69.7 s (10) | 31% shorter by the medians |
+| 20M × 180 | 284.6 s (8 to 10) | 198.9 s (10) | 190.2 s (10) | 224.4 s (9 to 10) | No |
+| 50M × 180 | 524.8 s (10) | 452.0 s (10) | 490.2 s (10) | 499.1 s (10) | 8% shorter by the medians |
+| 100M × 180 | 1,426.6 s (7 to 10) | 1,275.4 s (7 to 10) | 1,003.8 s (8 to 10) | 1,166.8 s (8 to 10) | No |
+
+- **The same fit.** In all four fits of each point the log-likelihood is identical to the bit, and each method's two
+  fits are identical. The profile estimates are within T-coef of SerBIN's: worst ratios 1.4·10⁻⁷, 2.9·10⁻⁶,
+  2.1·10⁻⁶ and 1.9·10⁻⁶, the largest |Δβ|/SE 2.1·10⁻¹². The standard errors are within T-var, worst ratio 1.7·10⁻⁷.
+  The truth checks pass, max |z| 2.87, 3.15, 2.90 and 2.86. These are round 201's values, as D-84 keeps the bits.
+- **Passes and CPU.**
+  - 5 passes against 8, or 10 at 5M, where SerBIN took 5 iterations.
+  - Newton CPU 1.42 times less at 5M and 1.14 to 1.17 times less at 20M to 100M. D-84 predicted 29% and 13% less;
+    round 201, before D-84, measured 1.19 times less and equal.
+  - The final pass cost 4.6 to 4.9 µs per row, about 13% of a profile pass (once 6.6, at 100M). A profile pass cost
+    1% to 2% more than pass A at 5M to 50M.
+  - Fit CPU was 22% less at 5M and 8% less at 20M to 100M; the Newton passes read 37% to 50% less.
+- **The driver and memory, the same for both.** The largest result of a pass was 57.4 to 57.5 MiB at 5M and 65.4 to
+  66.0 MiB from 20M. Driver heap peaks were 6.7 to 7.4 GiB, and executor heap peaks reached 2.0 GiB of 2.2.
+- **Fit time,** compared where every fit held 10 executors (`compare_newton.py`'s rule).
+  - **50M:** 8% shorter by the medians, 471.1 against 511.9 s. The cluster fell to 6 executors before the third fit,
+    and the hold took 1,355 s to restore 10, so each method had one fit on freshly added executors. Paired that way,
+    the profile method was 7% shorter on fresh executors (490.2 against 524.8 s) and 9% on warm ones (452.0 against
+    499.1).
+  - **5M:** 31% shorter by the medians, 59.7 against 87.1 s. SerBIN's first fit, after a 1,308 s hold, took 104.5 s
+    against its second's 69.7 on the same 10 executors. The profile fits were 11% and 18% shorter than that second.
+  - **20M and 100M** are not compared: the executors changed during both SerBIN fits at 20M and all four fits at 100M.
+- **The hold.** Before each point's first fit it waited 1,308, 1,845, 872 and 405 s. At 20M it reached 9 of 10, then 8
+  when it asked again, and the fit started on 8. Later fits needed no wait, except the third at 50M. At 100M every fit
+  lost workers during the fit, down to 7; its shuffle reads were 49 to 70 GiB, against 18.8 GiB in every fit at 50M,
+  and up to 13.0 GiB of its cache went to disk (OI-123).
+- **Pass A against earlier runs:** 36.2, 36.3, 33.4 and 32.2 µs per row, against 37.2, 36.5, 31.3 and 30.4 at step 2's
+  exit (round 185), and 36.5, 37.8, 36.0 and 31.9 in round 201.
+- **What follows.** D-85, proposed: SerBIN stays the default. OI-128: the profile method's iterations on features far
+  from zero, which these points, with features near zero, could not show (profile-newton.md §15).
+
 ### 2026-11-26: step 5's exit, SerBIN and the profile-likelihood Newton (build `91012fa`, round 200)
 
 **The runs.** Points 2, 4, 8 and 10 (perf-runbook, "Comparing the logistic Newton methods"), with widget 6 set to

@@ -1,6 +1,7 @@
 # Specification: Logistic fixed effects / profile-likelihood Newton through SerBIN's reduced system
 
-- Status: **Approved** (2026-11-25, the maintainer) as D-83. The fixture is built in round 197 (§12).
+- Status: **Approved** (2026-11-25, the maintainer) as D-83. The fixture is built in round 197 (§12). Step 5's exit is met (round 206, §12); the default
+  is D-85's (§14).
 - Decision references:
   - D-75: performance step 5, in the class "other iterates";
   - plan §6.3: a change of iterates is compared at convergence. The maintainer accepted on 2026-11-13 that lockstep
@@ -283,6 +284,15 @@ the maintainer's sign-off. The default-tolerance comparisons of §9 are stated a
 - **CPU.** 1.19 times less where SerBIN took 5 iterations, and equal at 4, because a profile pass costs a pass A. The
   last pass forms S and r that nothing uses (OI-127).
 
+**Round 206, the held comparison** (perf-results.md, 2026-11-30). On round 205's build each method fitted N1 to N4
+twice, with the cluster held at 10 executors before each fit.
+- **The fit.** As in round 201, to the bit: ℓ identical, the estimates within T-coef of SerBIN's (worst ratio
+  2.9·10⁻⁶), and each method's two fits identical.
+- **Passes and CPU.** 5 passes against 8 or 10. Newton CPU 1.14 to 1.17 times less at 4 iterations and 1.42 at 5; fit
+  CPU 8% less, and 22% at 5M.
+- **Fit time,** where every fit held 10 executors: 8% shorter at 50M, and 31% at 5M by the medians.
+- **Step 5's exit is met.** The default is D-85's (§14), and OI-128 is §15.
+
 ## 13. D-84 (Accepted 2026-11-26; built in round 205): the last pass without S and r
 
 **The problem** (OI-127). On the cluster (round 201), a profile pass costs what pass A does, 32 to 37 µs per row at 180
@@ -342,3 +352,60 @@ B. The last of the 5 is the trial at the converged β, and it forms S and r that
   `logistic.profile-final` pass, and as many `logistic.profile` passes as iterations.
 - **The script.** `compare_newton.py` counts the final pass among the Newton passes.
 - **Bits.** The golden manifest is unchanged.
+
+**Measured on the cluster (round 206).** The final pass cost 4.6 to 4.9 µs per row, about 13% of a profile pass (once
+6.6, at 100M). The profile method's Newton CPU was 1.14 to 1.17 times less than SerBIN's at 4 iterations and 1.42 at 5,
+the 13% and 29% predicted.
+
+## 14. D-85 (Proposed, round 206): SerBIN stays the default
+
+At step 5's exit the maintainer chose to keep SerBIN as the default (2026-11-30). D-85 records it, for his approval as
+written.
+
+**The rule.** `LogisticOptions.newton` keeps `"serbin"` as its default, and so do the run specification, Python and
+PerfJob. The profile method stays an option, chosen with `newton = "profile"` (D-83).
+
+**The reasons.**
+- SerBIN's default output stays pprof_py's, in lockstep. At the default tolerance its providers without events stop
+  where pprof_py's do, where the profile method reports the bound (X-051).
+- On the exit's points, which have features near zero and no provider at the bound, the profile method's gain was
+  moderate: Newton CPU 12% to 14% less at 4 iterations, and fits 8% shorter at 50M (perf-results.md, 2026-11-30).
+- Its iterations depend on the data. In the golden runs it takes half SerBIN's where providers sit at the bound, 5
+  against 10 on `lfe-degenerate` and 9 on `lfe-zero-events`, and as many on four cases, but 7 against 5 on
+  `lfe-shifted`, whose features lie far from zero (§15).
+
+**What changes.** No code: SerBIN is the default already. §11's item 2 is settled.
+
+**Afterwards.** The question can return once §15's window is remedied, or after step 6's internal scaling.
+
+## 15. The window on features far from zero (OI-128)
+
+**The finding.** In the golden runs the profile method takes 7 iterations on `lfe-shifted` at the default tolerance
+(8 at 10⁻¹³), where SerBIN takes 5 (6). On `lfe-base`, the same design without the shift, both take 5. In exact
+arithmetic neither method's iterates depend on a shift s of the features: it turns γⱼ into γⱼ − sᵀβ and leaves ℓ and
+ℓₚ(β) unchanged. SerBIN's count is indeed unchanged, so the profile method's extra iterations come from its window.
+
+**The cause.** A pass solves each intercept within m ∓ B, m the median of the accepted pass's intercepts (§3). When the
+features lie far from zero the intercepts move with β, by about −x̄ᵀΔβ, x̄ the features' mean. On `lfe-shifted` x̄ is
+about (50, −30, 0.37), and the first full step moves the median intercept from 0.02 to −29.6. Every provider is then
+held at m − B, ℓₚ is understated, the trial fails Armijo's test, and the step shrinks until the move fits within B. The
+exit's points have features near zero, so they could not show it.
+
+**A probe**, `probes/profile_window.py`, writes §3's iteration in NumPy; it is not the engine's code. It gives the
+engine's 5 iterations on the five other Bernoulli cases. On `lfe-shifted` §3's window gives 9 iterations and 25 passes,
+15 of them rejected trials, where the engine's golden run took 7 iterations. Re-centring each trial's window at
+m − v·x̄ᵀΔβ gives 5 iterations and 6 passes, as on `lfe-base`, at the same fixed point, and leaves the other cases'
+counts unchanged. "Held" counts interior intercepts held at the window's edge, over all passes:
+
+| Case | x̄ | §3's window: iterations, passes, rejected, held | Re-centred | max abs Δβ | Δℓ |
+|---|---|---|---|---|---|
+| lfe-base | (0.00, -0.18, 0.37) | 5, 6, 0, 0 | 5, 6, 0, 0 | 1.1e-16 | 0.0e+00 |
+| lfe-shifted | (50.00, -30.18, 0.37) | 9, 25, 15, 428 | 5, 6, 0, 0 | 8.3e-12 | 1.1e-13 |
+| lfe-many | (-0.00, -0.25, 0.40) | 5, 6, 0, 0 | 5, 6, 0, 0 | 8.9e-16 | 1.8e-12 |
+| lfe-clustered | (0.03, -0.25, 0.38) | 5, 6, 0, 0 | 5, 6, 0, 0 | 6.4e-15 | 2.3e-13 |
+| lfe-degenerate | (-0.03, -0.18, 0.40) | 5, 6, 0, 0 | 5, 6, 0, 0 | 5.9e-12 | 3.4e-13 |
+| lfe-zero-events | (0.01, -1.74, 0.40) | 5, 6, 0, 0 | 5, 6, 0, 0 | 2.1e-12 | 2.2e-11 |
+
+**Next.** A remedy, to propose as a decision amending §3: the re-centred window, whose build changes the profile
+method's iterates where the window binds or holds providers at the bound, and so those golden runs (plan §6.3); or step
+6's internal scaling, which removes the shift itself.

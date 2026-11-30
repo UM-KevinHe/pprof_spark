@@ -103,6 +103,18 @@ with a fused pairwise cascade make determinism nearly free. There is no fast mod
 
 `.devcontainer/` provides JDK 21, the pinned sbt and Metals; CI remains the source of evidence.
 
+### D-85: SerBIN stays the default logistic method (Proposed, round 206)
+
+Proposed at the maintainer's direction ("keeping SerBIN as the default", 2026-11-30), for his approval as written:
+`docs/spec/logistic/profile-newton.md` §14, at step 5's exit.
+- **The rule.** `LogisticOptions.newton` keeps `"serbin"` as its default, as do the run specification, Python and
+  PerfJob. The profile method stays an option, `newton = "profile"` (D-83).
+- **Why.** SerBIN's default output stays pprof_py's in lockstep, providers without events included (X-051). The
+  profile method's gain at the exit, on points with features near zero and no provider at the bound, was moderate:
+  Newton CPU 12% to 14% less at 4 iterations, fits 8% shorter at 50M. On features far from zero it can take more
+  iterations than SerBIN (OI-128).
+- **Code.** No change: SerBIN is the default already.
+
 ### D-84: The profile method's last pass without S and r (Accepted: approved by the maintainer, 2026-11-26)
 
 Proposed in round 204 and approved as written on 2026-11-26; built in round 205:

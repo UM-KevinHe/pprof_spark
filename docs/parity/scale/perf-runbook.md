@@ -194,6 +194,10 @@ runs. Set `03_perf`'s widget 7 to its maximum workers, 10, which adds `--hold-ex
   were not comparable.
 - **What it does not affect.** CPU per row per pass, the passes, the bytes read and the estimates do not depend on the
   executors (D-76), so they are compared whatever the hold achieved.
+- **What the held runs showed** (perf-results.md, 2026-11-30). The hold waited 405 to 1,845 s before each point's first
+  fit, and reached only 8 of 10 once. The count still changed during fits at 20M and 100M. The first fit after a long
+  hold ran slower on the same 10 executors (104.5 against 69.7 s at 5M), so fit times are read beside the hold's
+  seconds.
 
 **The runs.** Set `03_perf`'s widget 6 to `serbin,profile,profile,serbin`: each method fits the point twice, once first
 and once second, back to back on the same data and cluster. Run these points:
@@ -218,7 +222,23 @@ and once second, back to back on the same data and cluster. Run these points:
 - **Failures are results too.** A profile fit that fails, or does not converge where SerBIN does, is itself a result.
 - **Time.** At 100M rows step 2's SerBIN fit took 1,195 s, so N4 takes up to about 80 minutes for its four fits.
 
-**What to send back.** Every report line the notebook prints at the end.
+**What to send back.** The report files rather than the printed lines. A notebook cell keeps only the start and the end
+of its output, about 51 KB together, and four report lines come to about 57 KB, so on 2026-11-30 the middle of each
+point's printed output was lost. This cell collects the last four reports of each point from their `reports/` folders
+into one text file in your workspace home folder, to download and send back:
+
+```python
+root = "s3://…"  # 03_perf's data folder
+lines = []
+for rows in ["5e6", "2e7", "5e7", "1e8"]:
+    reports = f"{root}/logistic-simple-n{rows}-p180-m8000-s79/reports/"
+    for run in sorted(f.path for f in dbutils.fs.ls(reports))[-4:]:
+        part = next(f.path for f in dbutils.fs.ls(run + "report/") if f.name.startswith("part-"))
+        lines.append(dbutils.fs.head(part, 1 << 20).strip())
+me = spark.sql("SELECT current_user()").first()[0]
+with open(f"/Workspace/Users/{me}/newton-reports.txt", "w") as out:
+    out.write("\n".join(lines) + "\n")
+```
 
 **The comparison.** It is made with
 `python3 scripts/compare_newton.py <report lines> --baseline <step 2's report lines>`. For each point it prints the
