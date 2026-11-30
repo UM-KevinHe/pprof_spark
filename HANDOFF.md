@@ -228,6 +228,27 @@ Smaller items alongside: OI-86, the OI-65 and OI-66 addenda, OI-91.
 
 ## Round log
 
+## Round 207 (2026-11-30): D-85 approved; D-86 proposed, each trial's window re-centred
+
+- Round 206 is on `main` as `440d1ff`, with the delivered tree. The maintainer approved D-85 ("I approve D85", taken as
+  D-85) and left the next step open between OI-128's remedy and step 6. This round takes OI-128: a small change to the
+  profile method alone, with the evidence in hand, before step 6 changes both models.
+- **D-85 accepted** (DECISIONS; profile-newton.md §14; plan §4). Step 5 is complete.
+- **D-86** (profile-newton.md §16; DECISIONS, Proposed). A trial at β + vΔβ solves the intercepts within c ∓ B,
+  c = m − v·x̄ᵀΔβ, x̄ the features' mean over the fit's rows, computed with the first pass. Everything else in §3 stays.
+- **The probe** (`docs/spec/logistic/probes/profile_window.py`) gains copies of `lfe-degenerate` and `lfe-zero-events`
+  with features shifted by +50 and −30. With §3's window they take 24 and 17 iterations (51 and 40 passes); re-centred,
+  6 (7 passes). SerBIN takes 10 and 9 on the unshifted cases, and its iterates do not depend on the shift. A guard keeps
+  a provider with no information from dividing by zero in the probe's Schur term; the table is unchanged.
+- **Records.** OI-128; STATUS.
+
+Evidence (assistant sandbox): documentation and the probe, whose table is in the round's evidence and which runs
+without a warning. The patch applies to a fresh clone of `main` with an identical tree; scalafmt is clean, and
+`check-engine-api.sh` passes with its self-test.
+
+**Next.** The maintainer's review of D-86. Its build needs the sandbox tools (`sandbox-tools-r176.zip`) in that session.
+Then step 6 (plan §4).
+
 ## Round 206 (2026-11-30): step 5's exit on the held cluster; D-85 proposed
 
 - Round 205 is on `main` as `2c3cdcb`, with the delivered tree. The maintainer ran N1 to N4 on its build, widget 6

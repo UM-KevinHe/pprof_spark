@@ -1,7 +1,7 @@
 # Specification: Logistic fixed effects / profile-likelihood Newton through SerBIN's reduced system
 
 - Status: **Approved** (2026-11-25, the maintainer) as D-83. The fixture is built in round 197 (§12). Step 5's exit is met (round 206, §12); the default
-  is D-85's (§14).
+  is D-85's, approved on 2026-11-30 (§14). D-86, each trial's window re-centred, is proposed (§16).
 - Decision references:
   - D-75: performance step 5, in the class "other iterates";
   - plan §6.3: a change of iterates is compared at convergence. The maintainer accepted on 2026-11-13 that lockstep
@@ -357,10 +357,10 @@ B. The last of the 5 is the trial at the converged β, and it forms S and r that
 6.6, at 100M). The profile method's Newton CPU was 1.14 to 1.17 times less than SerBIN's at 4 iterations and 1.42 at 5,
 the 13% and 29% predicted.
 
-## 14. D-85 (Proposed, round 206): SerBIN stays the default
+## 14. D-85 (Accepted 2026-11-30): SerBIN stays the default
 
-At step 5's exit the maintainer chose to keep SerBIN as the default (2026-11-30). D-85 records it, for his approval as
-written.
+At step 5's exit the maintainer chose to keep SerBIN as the default (2026-11-30). D-85 records it, and he approved it as
+written the same day.
 
 **The rule.** `LogisticOptions.newton` keeps `"serbin"` as its default, and so do the run specification, Python and
 PerfJob. The profile method stays an option, chosen with `newton = "profile"` (D-83).
@@ -406,6 +406,63 @@ counts unchanged. "Held" counts interior intercepts held at the window's edge, o
 | lfe-degenerate | (-0.03, -0.18, 0.40) | 5, 6, 0, 0 | 5, 6, 0, 0 | 5.9e-12 | 3.4e-13 |
 | lfe-zero-events | (0.01, -1.74, 0.40) | 5, 6, 0, 0 | 5, 6, 0, 0 | 2.1e-12 | 2.2e-11 |
 
-**Next.** A remedy, to propose as a decision amending §3: the re-centred window, whose build changes the profile
-method's iterates where the window binds or holds providers at the bound, and so those golden runs (plan §6.3); or step
-6's internal scaling, which removes the shift itself.
+**Next.** D-86, proposed in round 207 (§16): the re-centred window. Step 6's internal scaling would remove the shift
+itself, for both methods.
+
+## 16. D-86 (Proposed, round 207): each trial's window re-centred (OI-128)
+
+**The rule.** A trial at β + vΔβ solves the intercepts within c ∓ B, where c = m − v·x̄ᵀΔβ, in place of m ∓ B:
+- m is the median of the accepted pass's intercepts, as in §3;
+- x̄ is the features' mean over the fit's rows, each row counted once. It is computed once per fit: the first pass's
+  partials carry the p column sums and the row count, reduced in block order as its other sums are;
+- the first pass, at β⁽⁰⁾, keeps m₀.
+
+Everything else in §3 stays: the warm starts, the inner Newton and its clipping to the interval, the providers without
+events or with only events held at the interval's ends (c ∓ B in a trial), Armijo's test, the stopping rule, the settle
+after convergence (§12) and D-84's final pass.
+
+**Why.** With the intercepts' scores held at zero, a step Δβ moves provider j's intercept by about −x̄ⱼᵀΔβ, x̄ⱼ its own
+features' mean weighted by its information, which is how SerBIN's update moves γ. Where the features share a common
+offset, as ages in years would, or `lfe-shifted`'s +50 and −30, the median intercept moves by about −x̄ᵀΔβ. c follows
+that move, where m lags it by the whole move. With features near zero x̄ᵀΔβ is small, and c is nearly m.
+
+**Its limit.** c predicts from the overall mean. Where a minority of providers have features far from the rest, it can
+miss the median's move; the window then holds intercepts as §3's does, with the same fallback of rejected trials and
+shorter steps. Centring on each provider's predicted intercept would avoid that, but needs m·p numbers on the driver.
+
+**The evidence.** The probe of §15, NumPy and not the engine's code, gains two rows in round 207: copies of
+`lfe-degenerate` and `lfe-zero-events` with their first two features moved by +50 and −30.
+
+| Case | §3's window: iterations, passes | Re-centred |
+|---|---|---|
+| The five unshifted Bernoulli cases | 5, 6 | 5, 6 |
+| `lfe-shifted` | 9, 25 | 5, 6 |
+| `lfe-degenerate`, shifted | 24, 51 | 6, 7 |
+| `lfe-zero-events`, shifted | 17, 40 | 6, 7 |
+
+- **The same fixed point,** within the default tolerance: |Δβ| at most 1.4·10⁻⁹ between the two windows.
+- **Against SerBIN.** Its iterates do not depend on a shift (its count on `lfe-shifted` is `lfe-base`'s), and it takes
+  10 and 9 iterations on `lfe-degenerate` and `lfe-zero-events` at the default tolerance, so at least 20 and 18 passes.
+  Re-centred, the profile method makes fewer passes than SerBIN on every row above; with §3's window it makes more on
+  the three shifted ones.
+
+**What stays.** The fixed point (§4); X-051, since the settle puts providers without events at the final median − B;
+SerBIN; and determinism: x̄ is reduced in block order, so fits stay bit-identical across partition counts (R0, DIST-6).
+
+**What changes.** The profile method's iterates where the window binds or holds providers at the bound. Its golden runs
+change on `lfe-shifted`, `lfe-degenerate` and `lfe-zero-events`, at both tolerances, and are re-baselined under plan
+§6.3: compared at convergence, within T-coef and T-var. Where no provider is held and the window never binds, c moves
+the interval without touching any solve, so the other runs should keep their bits; the build will show whether they do.
+
+**Cost.** p + 1 numbers in the first pass's partials, and one dot product per trial.
+
+**The build**, after approval, in one round:
+- §3 amended first (NN-2);
+- `ProfileNewton.fit` takes the features' means and passes each trial's centre to `ProfilePasses.solve`, whose `median`
+  becomes the window's centre; `InMemoryProfilePasses` computes the means from its rows;
+- `SparkProfilePasses`' first pass folds the column sums and the row count;
+- tests: on `lfe-shifted` the profile method takes no more iterations than SerBIN at either tolerance; with every
+  feature centred, the re-centred window gives §3's bits; `LogisticProfileSuite` as before; the golden runs as above.
+
+**The alternative.** Step 6's internal scaling, if it centres the features, removes a common offset for both methods.
+Its scope is not yet decided, and it changes the summation of both models.

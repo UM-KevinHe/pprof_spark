@@ -103,10 +103,23 @@ with a fused pairwise cascade make determinism nearly free. There is no fast mod
 
 `.devcontainer/` provides JDK 21, the pinned sbt and Metals; CI remains the source of evidence.
 
-### D-85: SerBIN stays the default logistic method (Proposed, round 206)
+### D-86: The profile method's window re-centred for each trial (Proposed, round 207)
 
-Proposed at the maintainer's direction ("keeping SerBIN as the default", 2026-11-30), for his approval as written:
-`docs/spec/logistic/profile-newton.md` §14, at step 5's exit.
+Proposed for the maintainer's approval: `docs/spec/logistic/profile-newton.md` §16, OI-128's remedy.
+- **The rule.** A trial at β + vΔβ solves the intercepts within c ∓ B, c = m − v·x̄ᵀΔβ, where §3 uses m: m is the
+  accepted pass's median, and x̄ the features' mean over the fit's rows, computed once with the first pass. Everything
+  else in §3 stays.
+- **Why.** The intercepts move with β by about −x̄ᵀΔβ, and a window centred on the last median lags that move. On
+  features far from zero it holds the intercepts at its edge and turns trials down: in the probe of §3, 17 and 24
+  iterations where providers sit at the bound, against 6 re-centred and SerBIN's 9 and 10.
+- **What stays.** The fixed point, X-051, SerBIN, and R0.
+- **What changes.** The profile method's iterates where the window binds or holds providers at the bound, and its
+  golden runs on `lfe-shifted`, `lfe-degenerate` and `lfe-zero-events`, re-baselined under plan §6.3.
+
+### D-85: SerBIN stays the default logistic method (Accepted: approved by the maintainer, 2026-11-30)
+
+Proposed in round 206 at the maintainer's direction ("keeping SerBIN as the default") and approved as written on
+2026-11-30: `docs/spec/logistic/profile-newton.md` §14, at step 5's exit. The approval message read "D85", taken as D-85.
 - **The rule.** `LogisticOptions.newton` keeps `"serbin"` as its default, as do the run specification, Python and
   PerfJob. The profile method stays an option, `newton = "profile"` (D-83).
 - **Why.** SerBIN's default output stays pprof_py's in lockstep, providers without events included (X-051). The

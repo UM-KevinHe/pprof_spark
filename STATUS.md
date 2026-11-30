@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-11-30, round 206.
+Updated 2026-11-30, round 207.
 
 **Phase 0 closed on 2026-10-06** (docs/gates/phase-0.md). **Phase 1a, Cox estimation core: closed** (D-22; CI green through round 14).
 **Phase 1b, counting process and baseline: closed** (D-24). **Phase 1c, residuals and robust variance: closed** (D-26). **Phase 1d, provider workflows: closed** (D-29). **Phase 1 is complete.** **Phase 2, logistic provider
@@ -237,7 +237,8 @@ through round 100 as the maintainer reported.
 | 203 | The cluster held before each timed fit, since its size cannot be fixed: PerfJob's `--hold-executors n` (rounds of sleeping tasks until n executors are attached, asked again before the fit, recorded as `hold`), after statcompute's `hold_at` and D-22; `03_perf`'s widget 7; the runbook's "Holding the cluster" replaces round 202's fixed cluster; `compare_newton.py` lists each fit's executors | Merged (759ea70) |
 | 204 | D-84 proposed (profile-newton.md §13, OI-127): a trial whose change in β is below `tol` gets a pass without S and r, tagged `logistic.profile-final`; results the same to the bit; a sandbox prototype's evidence, not committed | Merged (52f3b63) |
 | 205 | D-84 approved and built: the profile method's last pass forms no S and r and is tagged `logistic.profile-final`; results the same to the bit (golden manifest unchanged); `compare_newton.py` counts the final pass; OI-127 closed | Merged (2c3cdcb) |
-| 206 | Step 5's exit on the held cluster (perf-results.md, 2026-11-30): N1 to N4 on round 205's build, each method twice with the cluster held at 10 executors; the same fit to the bit; passes 5 against 8 or 10, Newton CPU 1.14 to 1.42 times less, fits 8% shorter at 50M; D-85 proposed at the maintainer's direction, SerBIN stays the default; OI-128 opened, the profile method's window on features far from zero, with a NumPy probe (profile-newton.md §15); the runbook's report collection | Delivered as a patch |
+| 206 | Step 5's exit on the held cluster (perf-results.md, 2026-11-30): N1 to N4 on round 205's build, each method twice with the cluster held at 10 executors; the same fit to the bit; passes 5 against 8 or 10, Newton CPU 1.14 to 1.42 times less, fits 8% shorter at 50M; D-85 proposed at the maintainer's direction, SerBIN stays the default; OI-128 opened, the profile method's window on features far from zero, with a NumPy probe (profile-newton.md §15); the runbook's report collection | Merged (440d1ff) |
+| 207 | D-85 approved (2026-11-30): SerBIN stays the default. D-86 proposed (profile-newton.md §16, OI-128): each trial's window re-centred at m − v·x̄ᵀΔβ, x̄ the features' mean; the probe gains shifted copies of lfe-degenerate and lfe-zero-events, where §3's window took 24 and 17 iterations and the re-centred one 6 | Delivered as a patch |
 
 ## Decisions and spikes
 
