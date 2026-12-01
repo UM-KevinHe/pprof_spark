@@ -290,7 +290,8 @@ Step 1 addresses OI-02 and part of OI-30.
     proposed in round 206 at the maintainer's direction and approved on 2026-11-30; step 5 is complete. OI-128, the
     profile method's window on features far from zero: D-86, the window re-centred for each trial, proposed in round
     207, approved and built in round 208.
-- **Step 6** takes up OI-66 and OI-61.
+- **Step 6** takes up OI-66 and OI-61. Its specification, internal scaling: `step6-scaling.md`, proposed as D-87 in
+  round 209. The sparse Gram and the wide-model mode wait for the maintainer's answers (its §8).
 
 ## 5. Benchmark grid
 

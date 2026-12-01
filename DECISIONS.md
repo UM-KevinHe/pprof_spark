@@ -103,6 +103,19 @@ with a fused pairwise cascade make determinism nearly free. There is no fast mod
 
 `.devcontainer/` provides JDK 21, the pinned sbt and Metals; CI remains the source of evidence.
 
+### D-87: Internal scaling, performance step 6 (Proposed, round 209)
+
+Proposed for the maintainer's approval: `docs/spec/performance/step6-scaling.md`, OI-66's remedy.
+- **Cox.** Each stratum's η shifted by its largest offset, once per fit; the covariates centred as now and divided by
+  their standard deviations inside the kernels.
+- **Logistic.** The features divided by their standard deviations inside the kernels, for SerBIN and the profile
+  method.
+- **Both.** The fit runs on β̃ = s·β, and every reported quantity is transformed back. Stopping tests and line searches
+  use quantities the scaling leaves alone, so in exact arithmetic every fit takes its present iterates. Aliasing is
+  judged on the scaled information, whose 1-norm condition number is reported and persisted.
+- **Parity.** The same estimates and iterations; the last bits of every Cox and logistic fit change, and their golden
+  runs are re-baselined under plan §6.3. Built in two rounds: Cox, then logistic.
+
 ### D-86: The profile method's window re-centred for each trial (Accepted: approved by the maintainer, 2026-11-30)
 
 Proposed in round 207, approved as written on 2026-11-30 ("approve D-86") and built in round 208:

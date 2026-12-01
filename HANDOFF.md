@@ -228,6 +228,29 @@ Smaller items alongside: OI-86, the OI-65 and OI-66 addenda, OI-91.
 
 ## Round log
 
+## Round 209 (2026-12-01): step 6's specification, internal scaling; D-87 proposed
+
+- Round 208 is on `main` as `1d692cb`, with the delivered tree. The maintainer asked to continue, with step 6 next.
+- **The specification** (`docs/spec/performance/step6-scaling.md`), OI-66's remedy and PROJECT_CONTEXT §8.3's
+  protections:
+  - **Cox:** each stratum's η shifted by its largest offset, once per fit, which OI-66's offsets of 710, −745 and
+    −800 need; the covariates centred as now and divided by their standard deviations inside the kernels.
+  - **Logistic:** the features divided by their standard deviations, for SerBIN and the profile method.
+  - **Both:** results transformed back; stopping tests and line searches on quantities the scaling leaves alone, so
+    the iterates are today's in exact arithmetic; aliasing on the scaled information; its 1-norm condition number
+    reported and persisted (Cox format 8, logistic 7).
+  - **Parity:** the same estimates and iterations; every Cox and logistic golden run re-baselined.
+  - **For review:** always scaled rather than when poorly conditioned; the shift per stratum once per fit; standard
+    deviations; aliasing on the scaled information.
+- **The build** in two rounds, Cox then logistic. OI-61 and OI-125 stay deferred. The sparse Gram and the wide-model
+  mode are put to the maintainer after D-87 (§8).
+- **Records.** D-87 (DECISIONS, Proposed); plan §4; OI-66; STATUS.
+
+Evidence (assistant sandbox): documentation only. The patch applies to a fresh clone of `main` with an identical tree;
+scalafmt is clean, and `check-engine-api.sh` passes with its self-test.
+
+**Next.** The maintainer's review of D-87; then its first round, the Cox fit.
+
 ## Round 208 (2026-11-30): D-86 approved and built, each trial's window re-centred
 
 - Round 207 is on `main` as `8154669`, with the delivered tree. The maintainer approved D-86 ("approve D-86") and
