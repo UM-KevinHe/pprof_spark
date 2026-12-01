@@ -1050,13 +1050,14 @@ object LogisticFE {
     def solve(
         gamma: Array[Double],
         beta: Array[Double],
-        median: Double,
+        centre: Double,
         bound: Double,
-        moments: Boolean
+        moments: Boolean,
+        means: Boolean
     ): ProfilePass = {
       val b = beta.clone()
       val effects = LogisticBlocks.effects(providersOfBlock, gamma)
-      val (folds, width, med, limit, full) = (groups, p, median, bound, moments)
+      val (folds, width, middle, limit, full, sums) = (groups, p, centre, bound, moments, means)
       val parts = records
         .mapPartitions((chunks: Iterator[LogisticChunk]) =>
           GroupFold(
@@ -1064,11 +1065,12 @@ object LogisticFE {
             (block: LogisticBlock) => block.blockId,
             folds
           )(
-            new ProfileSum(width, full)
+            new ProfileSum(width, full, sums)
           ) { (sum, block) =>
             sum.add(
               block.blockId,
-              Kernel.profile(block.rows, effects(block.blockId), b, med, limit, full)
+              Kernel.profile(block.rows, effects(block.blockId), b, middle, limit, full, sums),
+              block.rows.rows
             )
           }.map { case (group, sum) => sum.partial(group) }
         )(Encoders.product[LogisticProfilePartial])
@@ -1109,7 +1111,11 @@ object LogisticFE {
         solved,
         held,
         parts.map(_.innerSteps).sum,
-        parts.map(_.capped).sum
+        parts.map(_.capped).sum,
+        // The column sums in block order, as S and r are reduced (D-86).
+        if (means) OrderedReduction.reduce(parts.map(part => part.blockId -> part.featureSums), p)
+        else Array.emptyDoubleArray,
+        if (means) parts.map(_.rows).sum else 0L
       )
     }
   }

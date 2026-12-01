@@ -289,7 +289,7 @@ Step 1 addresses OI-02 and part of OI-30.
     fits 8% shorter at 50M where every fit held 10 executors. Step 5's exit is met. D-85, SerBIN stays the default,
     proposed in round 206 at the maintainer's direction and approved on 2026-11-30; step 5 is complete. OI-128, the
     profile method's window on features far from zero: D-86, the window re-centred for each trial, proposed in round
-    207.
+    207, approved and built in round 208.
 - **Step 6** takes up OI-66 and OI-61.
 
 ## 5. Benchmark grid

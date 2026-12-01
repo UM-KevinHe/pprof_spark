@@ -228,6 +228,29 @@ Smaller items alongside: OI-86, the OI-65 and OI-66 addenda, OI-91.
 
 ## Round log
 
+## Round 208 (2026-11-30): D-86 approved and built, each trial's window re-centred
+
+- Round 207 is on `main` as `8154669`, with the delivered tree. The maintainer approved D-86 ("approve D-86") and
+  uploaded `sandbox-tools-r176.zip`; the sandbox was rebuilt with `setup.sh --no-r`.
+- **The specification first** (NN-2): profile-newton.md §3 (the window's centre), §6 (the first pass's column sums) and
+  §7's table; §16 as built. D-86 accepted in DECISIONS; plan §4; OI-128 closed.
+- **The code.** `kernels.LogisticFE.profile` takes the window's centre and, with `means`, returns the block's column
+  sums. `ProfilePasses.solve` takes the centre and `means`, and `ProfilePass` carries the sums and the row count.
+  `ProfileNewton.fit` asks the first pass for them and centres each trial's window at m − v·x̄ᵀΔβ. `SparkProfilePasses`
+  folds the sums with pass A's partials in reduction groups (`ProfileSum`) and reduces them in block order.
+- **The golden runs.** Six changed, the expected ones: the profile method's on `lfe-shifted`, `lfe-degenerate` and
+  `lfe-zero-events`, at both tolerances; the other 61 kept their bits. `lfe-shifted`: 7 → 5 iterations at the default
+  tolerance and 8 → 5 at the tight one, against SerBIN's 5 and 6. Values moved by at most 3.0·10⁻¹² (the intercepts).
+- **Tests.** `ProfileNewtonSuite`: the first pass's sums and row count; a shift of the features by +50 and −30 keeps the
+  iterations and passes at both tolerances and moves only the intercepts. `LogisticProfileSuite`: on `lfe-shifted`, no
+  more iterations than SerBIN at either tolerance.
+
+Evidence (assistant sandbox): by `run-all.sh`, all passing: every numerics suite (127 tests); every engine suite (650 tests, in 7 batches); app (38 tests); bench (32 tests); testkit (28 tests); the Python tests (49 tests). The patch applies to a fresh clone of `main` with an identical tree;
+scalafmt is clean, and `check-engine-api.sh` passes with its self-test.
+
+**Next.** Step 6 (plan §4): internal scaling (OI-66), a sparse Gram if the covariates warrant it, and whether a
+wide-model mode is wanted. It starts with a specification.
+
 ## Round 207 (2026-11-30): D-85 approved; D-86 proposed, each trial's window re-centred
 
 - Round 206 is on `main` as `440d1ff`, with the delivered tree. The maintainer approved D-85 ("I approve D85", taken as

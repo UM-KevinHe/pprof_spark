@@ -125,12 +125,13 @@ class ProfileNewtonSuite extends FunSuite {
       def solve(
           gamma: Array[Double],
           beta: Array[Double],
-          median: Double,
+          centre: Double,
           bound: Double,
-          moments: Boolean
+          moments: Boolean,
+          means: Boolean
       ) = {
         if (!moments) light += 1
-        inner.solve(gamma, beta, median, bound, moments || force)
+        inner.solve(gamma, beta, centre, bound, moments || force, means)
       }
     }
     for (
@@ -148,6 +149,55 @@ class ProfileNewtonSuite extends FunSuite {
         (a.result.iterations, a.result.converged, a.innerSteps),
         (b.result.iterations, b.result.converged, b.innerSteps)
       )
+    }
+  }
+
+  test(
+    "D-86: the first pass gives the features' column sums and the row count; the others do not"
+  ) {
+    val passes = new InMemoryProfilePasses(blocks)
+    val first = passes.solve(start, new Array[Double](p), Serbin.median(start), 10.0, means = true)
+    assertEquals(first.rows, blocks.map(_.y.length).sum.toLong)
+    (0 until p).foreach { j =>
+      val direct = blocks.flatMap(b => b.y.indices.map(r => b.x(r * p + j))).sum
+      val d = math.abs(first.featureSums(j) - direct)
+      assert(
+        d <= 1e-9 * math.max(1.0, math.abs(direct)),
+        s"feature $j: ${first.featureSums(j)} against $direct"
+      )
+    }
+    val other = passes.solve(start, new Array[Double](p), Serbin.median(start), 10.0)
+    assert(other.featureSums.isEmpty && other.rows == 0L)
+  }
+
+  test(
+    "D-86: shifting the features keeps the iterations and passes, and moves only the intercepts"
+  ) {
+    val shift = Array(50.0, -30.0, 0.0)
+    val shifted =
+      blocks.map(b => b.copy(x = Array.tabulate(b.x.length)(i => b.x(i) + shift(i % p))))
+    for (options <- Seq(SerbinOptions(), SerbinOptions(tol = 1e-12))) {
+      val plainPasses = new InMemoryProfilePasses(blocks)
+      val shiftedPasses = new InMemoryProfilePasses(shifted)
+      val plain = ProfileNewton.fit(start, new Array[Double](p), plainPasses, options).result
+      val moved = ProfileNewton.fit(start, new Array[Double](p), shiftedPasses, options).result
+      assert(plain.converged && moved.converged, s"$options")
+      assertEquals((moved.iterations, shiftedPasses.count), (plain.iterations, plainPasses.count))
+      plain.beta.indices.foreach { j =>
+        val d = math.abs(moved.beta(j) - plain.beta(j))
+        assert(
+          d <= 1e-7 * math.max(1.0, math.abs(plain.beta(j))),
+          s"$options: beta $j differs by $d"
+        )
+      }
+      val offset = shift.indices.map(j => shift(j) * plain.beta(j)).sum
+      plain.gamma.indices.foreach { k =>
+        val d = math.abs(moved.gamma(k) - (plain.gamma(k) - offset))
+        assert(
+          d <= 1e-6 * math.max(1.0, math.abs(plain.gamma(k))),
+          s"$options: gamma $k differs by $d"
+        )
+      }
     }
   }
 }

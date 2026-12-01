@@ -107,7 +107,9 @@ final case class LogisticProfilePartial(
     gamma: Array[Double],
     held: Array[Int],
     innerSteps: Long,
-    capped: Int
+    capped: Int,
+    featureSums: Array[Double],
+    rows: Long
 )
 
 final case class LogisticTrialPartial(

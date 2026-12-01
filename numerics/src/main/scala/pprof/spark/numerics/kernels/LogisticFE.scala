@@ -174,14 +174,16 @@ object LogisticFE {
 
   /** One block's part of a profile-likelihood pass (docs/spec/logistic/profile-newton.md §3, D-83): the providers'
     * solved intercepts, which of them the bound held (−1 at the lower end, +1 at the upper, 0 inside), the inner
-    * Newton steps taken, the solves that reached the step cap, and pass A's sums at the solved intercepts.
+    * Newton steps taken, the solves that reached the step cap, and pass A's sums at the solved intercepts; with
+    * `means`, the block's column sums of the covariates (D-86).
     */
   final case class ProfileBlock(
       schur: Schur,
       gamma: Array[Double],
       held: Array[Int],
       innerSteps: Long,
-      capped: Int
+      capped: Int,
+      featureSums: Array[Double] = Array.emptyDoubleArray
   )
 
   /** An inner solve stops when its step is at most this, relative to max(1, |γ|) (§3). */
@@ -190,21 +192,23 @@ object LogisticFE {
   /** Inner Newton steps allowed per provider and pass (§3). */
   val ProfileMaxSteps: Int = 100
 
-  /** Each provider's intercept maximizes its log-likelihood over [median − bound, median + bound] from its warm start
+  /** Each provider's intercept maximizes its log-likelihood over [centre − bound, centre + bound] from its warm start
     * `gamma(k)`: at the lower end with no events, at the upper end with only events, else by scalar Newton with the
     * information floored as everywhere (§5), each step clipped to the interval and halved while the provider's
-    * log-likelihood falls. Then pass A at the solved intercepts, so its sums are SerBIN's pass A's to the bit.
+    * log-likelihood falls. Then pass A at the solved intercepts, so its sums are SerBIN's pass A's to the bit. With
+    * `means`, the block's column sums too (D-86).
     */
   def profile(
       rows: RowsView,
       gamma: Array[Double],
       beta: Array[Double],
-      median: Double,
+      centre: Double,
       bound: Double,
-      moments: Boolean = true
+      moments: Boolean = true,
+      means: Boolean = false
   ): ProfileBlock = {
-    val lower = median - bound
-    val upper = median + bound
+    val lower = centre - bound
+    val upper = centre + bound
     def clip(v: Double): Double = math.min(math.max(v, lower), upper)
     val solved = new Array[Double](rows.providers)
     val held = new Array[Int](rows.providers)
@@ -277,7 +281,31 @@ object LogisticFE {
       held(k) = if (solved(k) == lower) -1 else if (solved(k) == upper) 1 else 0
       k += 1
     }
-    ProfileBlock(schur(rows, solved, beta, moments), solved, held, innerSteps, capped)
+    ProfileBlock(
+      schur(rows, solved, beta, moments),
+      solved,
+      held,
+      innerSteps,
+      capped,
+      if (means) columnSums(rows) else Array.emptyDoubleArray
+    )
+  }
+
+  /** A block's column sums of the covariates over its rows, in canonical row order, compensated (D-86). */
+  def columnSums(rows: RowsView): Array[Double] = {
+    val sums = Array.fill(rows.p)(new NeumaierSum)
+    var r = 0
+    while (r < rows.rows) {
+      val xs = rows.xs(r)
+      val base = rows.xBase(r)
+      var j = 0
+      while (j < rows.p) {
+        sums(j).add(xs(base + j))
+        j += 1
+      }
+      r += 1
+    }
+    sums.map(_.value)
   }
 
   /** Pass B (§6, steps 3 and 5): Δγⱼ = gⱼ/hⱼ − x̄ⱼᵀΔβ for the block's providers and ℓ at

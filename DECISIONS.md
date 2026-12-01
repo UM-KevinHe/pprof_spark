@@ -103,9 +103,10 @@ with a fused pairwise cascade make determinism nearly free. There is no fast mod
 
 `.devcontainer/` provides JDK 21, the pinned sbt and Metals; CI remains the source of evidence.
 
-### D-86: The profile method's window re-centred for each trial (Proposed, round 207)
+### D-86: The profile method's window re-centred for each trial (Accepted: approved by the maintainer, 2026-11-30)
 
-Proposed for the maintainer's approval: `docs/spec/logistic/profile-newton.md` §16, OI-128's remedy.
+Proposed in round 207, approved as written on 2026-11-30 ("approve D-86") and built in round 208:
+`docs/spec/logistic/profile-newton.md` §16, OI-128's remedy.
 - **The rule.** A trial at β + vΔβ solves the intercepts within c ∓ B, c = m − v·x̄ᵀΔβ, where §3 uses m: m is the
   accepted pass's median, and x̄ the features' mean over the fit's rows, computed once with the first pass. Everything
   else in §3 stays.

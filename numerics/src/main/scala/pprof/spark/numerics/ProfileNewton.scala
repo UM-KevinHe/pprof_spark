@@ -4,24 +4,29 @@ import pprof.spark.numerics.kernels.LogisticFE
 
 /** One profile-likelihood pass over all providers (docs/spec/logistic/profile-newton.md §3, D-83): pass A's sums at the
   * solved intercepts, reduced in block order; the intercepts and which of them the bound held (−1, 0, +1), in
-  * provider order; the inner steps and capped solves.
+  * provider order; the inner steps and capped solves; when asked, the features' column sums and the row count (D-86).
   */
 final case class ProfilePass(
     schur: LogisticFE.Schur,
     gamma: Array[Double],
     held: Array[Int],
     innerSteps: Long,
-    capped: Int
+    capped: Int,
+    featureSums: Array[Double] = Array.emptyDoubleArray,
+    rows: Long = 0L
 )
 
-/** The pass at β: each provider's intercept solved within [median − bound, median + bound] from `gamma`. */
+/** The pass at β: each provider's intercept solved within [centre − bound, centre + bound] from `gamma`; with `means`,
+  * the features' column sums and the row count as well (D-86).
+  */
 trait ProfilePasses {
   def solve(
       gamma: Array[Double],
       beta: Array[Double],
-      median: Double,
+      centre: Double,
       bound: Double,
-      moments: Boolean = true
+      moments: Boolean = true,
+      means: Boolean = false
   ): ProfilePass
 }
 
@@ -30,7 +35,7 @@ final case class ProfileResult(result: SerbinResult, innerSteps: Long, capped: I
 
 /** Profile-likelihood Newton through SerBIN's reduced system (§3): Δβ = S⁻¹r from the accepted pass, trials at
   * β + vΔβ with SerBIN's Armijo test on ℓₚ (λ = rᵀΔβ) and its stopping rule; the median of the accepted pass's
-  * intercepts bounds the next passes.
+  * intercepts, moved by −v·x̄ᵀΔβ for a trial at β + vΔβ, centres the windows of the next passes (D-86).
   */
 object ProfileNewton {
 
@@ -61,7 +66,13 @@ object ProfileNewton {
   ): ProfileResult = {
     val p = beta0.length
     var beta = beta0.clone()
-    var current = passes.solve(gamma0, beta, Serbin.median(gamma0), options.bound)
+    var current = passes.solve(gamma0, beta, Serbin.median(gamma0), options.bound, means = true)
+    require(
+      current.featureSums.length == p && current.rows > 0L,
+      "the first pass gives the features' column sums and the row count (D-86)"
+    )
+    // The features' mean over the fit's rows: each trial's window moves with it (D-86).
+    val means = current.featureSums.map(_ / current.rows.toDouble)
     var innerSteps = current.innerSteps
     var capped = current.capped
     var iteration = 0
@@ -86,6 +97,13 @@ object ProfileNewton {
         j += 1
       }
       val median = Serbin.median(current.gamma)
+      // The intercepts move by about −x̄ᵀΔβ per unit of step, so a trial's window is centred at m − v·x̄ᵀΔβ (D-86).
+      var shift = 0.0
+      j = 0
+      while (j < p) {
+        shift += means(j) * deltaBeta(j)
+        j += 1
+      }
       var step = 1.0
       var shrinks = 0
       var evaluated = 0
@@ -100,7 +118,8 @@ object ProfileNewton {
           i += 1
         }
         val last = if (options.backtrack) moved < options.tol else moved <= options.tol
-        val pass = passes.solve(current.gamma, trial, median, options.bound, moments = !last)
+        val pass =
+          passes.solve(current.gamma, trial, median - step * shift, options.bound, moments = !last)
         evaluated += 1
         innerSteps += pass.innerSteps
         capped += pass.capped
@@ -160,9 +179,10 @@ final class InMemoryProfilePasses(blocks: Seq[LogisticFE.RowsView]) extends Prof
   def solve(
       gamma: Array[Double],
       beta: Array[Double],
-      median: Double,
+      centre: Double,
       bound: Double,
-      moments: Boolean
+      moments: Boolean,
+      means: Boolean
   ): ProfilePass = {
     count += 1
     val parts = blocks.indices.map { b =>
@@ -170,9 +190,10 @@ final class InMemoryProfilePasses(blocks: Seq[LogisticFE.RowsView]) extends Prof
         blocks(b),
         java.util.Arrays.copyOfRange(gamma, offsets(b), offsets(b + 1)),
         beta,
-        median,
+        centre,
         bound,
-        moments
+        moments,
+        means
       )
     }
     val p = beta.length
@@ -188,6 +209,8 @@ final class InMemoryProfilePasses(blocks: Seq[LogisticFE.RowsView]) extends Prof
       term.add(part.schur.scoreTerm)
       loglik.add(part.schur.loglik)
     }
+    val sums = new NeumaierVector(p)
+    if (means) parts.foreach(part => sums.add(part.featureSums))
     ProfilePass(
       LogisticFE.Schur(
         if (moments) s.values else Array.emptyDoubleArray,
@@ -198,7 +221,9 @@ final class InMemoryProfilePasses(blocks: Seq[LogisticFE.RowsView]) extends Prof
       parts.flatMap(_.gamma).toArray,
       parts.flatMap(_.held).toArray,
       parts.map(_.innerSteps).sum,
-      parts.map(_.capped).sum
+      parts.map(_.capped).sum,
+      if (means) sums.values else Array.emptyDoubleArray,
+      if (means) blocks.map(_.rows.toLong).sum else 0L
     )
   }
 }

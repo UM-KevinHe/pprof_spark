@@ -99,4 +99,19 @@ class LogisticProfileSuite extends SparkSuite {
     assertEquals(bits(loaded.estimates), bits(fit.estimates))
     intercept[IllegalArgumentException](LogisticOptions(newton = "lbfgs"))
   }
+
+  test(
+    "D-86: on lfe-shifted the profile method takes no more iterations than SerBIN, at either tolerance"
+  ) {
+    val df = frame(spark, "lfe-shifted")
+    for (tol <- Seq(LogisticOptions().tol, 1e-13)) {
+      val serbin = LogisticFE.fit(df, spec("lfe-shifted"), LogisticOptions(tol = tol))
+      val profile = LogisticFE.fit(df, spec("lfe-shifted"), Profile.copy(tol = tol))
+      assert(serbin.converged && profile.converged, s"tol $tol")
+      assert(
+        profile.iterations <= serbin.iterations,
+        s"tol $tol: ${profile.iterations} iterations against SerBIN's ${serbin.iterations}"
+      )
+    }
+  }
 }

@@ -1,7 +1,7 @@
 # Specification: Logistic fixed effects / profile-likelihood Newton through SerBIN's reduced system
 
 - Status: **Approved** (2026-11-25, the maintainer) as D-83. The fixture is built in round 197 (§12). Step 5's exit is met (round 206, §12); the default
-  is D-85's, approved on 2026-11-30 (§14). D-86, each trial's window re-centred, is proposed (§16).
+  is D-85's, approved on 2026-11-30 (§14). D-86, each trial's window re-centred, is built (round 208, §16).
 - Decision references:
   - D-75: performance step 5, in the class "other iterates";
   - plan §6.3: a change of iterates is compared at convergence. The maintainer accepted on 2026-11-13 that lockstep
@@ -40,10 +40,10 @@ its intercept sits at mₖ ∓ B, where mₖ is a median (§3).
 
 **Starting values**, as SerBIN's: β⁽⁰⁾ = 0, γⱼ⁽⁰⁾ = logit(Ȳ), and m₀ = logit(Ȳ).
 
-**The pass at β, with median m.** For each provider j, in its task, in canonical row order:
+**The pass at β, with the window's centre c.** For each provider j, in its task, in canonical row order:
 
-1. **The intercept.** γⱼ(β) maximizes the provider's log-likelihood over [m − B, m + B], warm-started from its last γⱼ.
-   - With no events, γⱼ = m − B; with only events, γⱼ = m + B. Neither has a finite root.
+1. **The intercept.** γⱼ(β) maximizes the provider's log-likelihood over [c − B, c + B], warm-started from its last γⱼ.
+   - With no events, γⱼ = c − B; with only events, γⱼ = c + B. Neither has a finite root.
    - Otherwise it is found by scalar Newton on gⱼ(γ) = 0, with the information hⱼ(γ). Each step is clipped to the
      interval and halved while the provider's log-likelihood falls. The solve stops when the step's size is at most
      10⁻¹²·max(1, |γ|), or after 100 steps, which is counted and warned of.
@@ -53,7 +53,8 @@ its intercept sits at mₖ ∓ B, where mₖ is a median (§3).
 
 The pass returns:
 - S, r and ℓₚ(β) = Σⱼ ℓⱼ, reduced as pass A's partials are;
-- the solved γ, m numbers, for the next pass's warm starts and median.
+- the solved γ, m numbers, for the next pass's warm starts and median;
+- with the first pass, the features' column sums and the row count, reduced as S is (D-86).
 
 **The driver**, after a pass at β:
 - **The step.** Δβ = S⁻¹r, by Cholesky with SerBIN's aliasing rule, and λ = rᵀΔβ.
@@ -65,6 +66,10 @@ The pass returns:
   `backtrack = false`, v = 1.
 - **The next iteration.** An accepted trial's pass is the next iteration's, so an iteration without a rejected trial is
   one pass. The median for the next pass is that of the accepted pass's γ, over the fitted providers (§5's median).
+- **The window's centre** (D-86, §16). The first pass, at β⁽⁰⁾, takes c = m₀. A trial at β + vΔβ takes
+  c = m − v·x̄ᵀΔβ, with m the accepted pass's median and x̄ the features' mean over the fit's rows, from the first
+  pass's sums. The intercepts move with β by about −x̄ᵀΔβ, so the window moves with them; in exact arithmetic a shift
+  of the features then changes no iterate, as it changes none of SerBIN's.
 - **Convergence.** Stop when the accepted step satisfies ‖vΔβ‖∞ < `tol` (10⁻⁸), as SerBIN's. The iteration cap and
   the non-convergence warnings are SerBIN's, counting outer iterations.
 
@@ -118,9 +123,10 @@ provider without events.
 ## 6. Distributed plan
 
 **Per pass.**
-- The tasks receive β, the median and the previous γ: m numbers in the pass's function, as pass A receives γ now
+- The tasks receive β, the window's centre and the previous γ: m numbers in the pass's function, as pass A receives γ now
   (OI-122).
 - They return pass A's partials, reduced in groups (step 1), and the solved γ: m numbers, as pass B returns Δγ now.
+  The first pass's partials also carry the features' column sums and the row count (D-86).
 
 **Per iteration.** One pass, plus one per rejected trial. The last pass forms no S and r (§13, D-84). There is no
 pass B and no Δγ. SerBIN takes two passes,
@@ -147,8 +153,8 @@ total of inner Newton steps and the number of solves that reached the 100-step c
 
 | Case | This method |
 |---|---|
-| A provider with no events, or only events | Held at m ∓ B from the first pass; `zero_events` or `all_events`, and `at_bound`, as now |
-| A provider whose finite root lies beyond the bound | The nearer end of [m − B, m + B]; `at_bound` |
+| A provider with no events, or only events | Held at the window's ends, c ∓ B, from the first pass; `zero_events` or `all_events`, and `at_bound`, as now |
+| A provider whose finite root lies beyond the bound | The nearer end of [c − B, c + B]; `at_bound` |
 | An inner solve reaching 100 steps | Its last γ is used; the fit warns with the count |
 | One provider | As SerBIN's: m is its γ |
 | `backtrack = false` | v = 1 |
@@ -406,10 +412,9 @@ counts unchanged. "Held" counts interior intercepts held at the window's edge, o
 | lfe-degenerate | (-0.03, -0.18, 0.40) | 5, 6, 0, 0 | 5, 6, 0, 0 | 5.9e-12 | 3.4e-13 |
 | lfe-zero-events | (0.01, -1.74, 0.40) | 5, 6, 0, 0 | 5, 6, 0, 0 | 2.1e-12 | 2.2e-11 |
 
-**Next.** D-86, proposed in round 207 (§16): the re-centred window. Step 6's internal scaling would remove the shift
-itself, for both methods.
+**Next.** D-86 (§16), approved and built in round 208, closed OI-128.
 
-## 16. D-86 (Proposed, round 207): each trial's window re-centred (OI-128)
+## 16. D-86 (Accepted 2026-11-30; built in round 208): each trial's window re-centred (OI-128)
 
 **The rule.** A trial at β + vΔβ solves the intercepts within c ∓ B, where c = m − v·x̄ᵀΔβ, in place of m ∓ B:
 - m is the median of the accepted pass's intercepts, as in §3;
@@ -456,13 +461,22 @@ the interval without touching any solve, so the other runs should keep their bit
 
 **Cost.** p + 1 numbers in the first pass's partials, and one dot product per trial.
 
-**The build**, after approval, in one round:
-- §3 amended first (NN-2);
-- `ProfileNewton.fit` takes the features' means and passes each trial's centre to `ProfilePasses.solve`, whose `median`
-  becomes the window's centre; `InMemoryProfilePasses` computes the means from its rows;
-- `SparkProfilePasses`' first pass folds the column sums and the row count;
-- tests: on `lfe-shifted` the profile method takes no more iterations than SerBIN at either tolerance; with every
-  feature centred, the re-centred window gives §3's bits; `LogisticProfileSuite` as before; the golden runs as above.
+**As built (round 208).**
+- §3 and §6 amended first (NN-2), with §7's table.
+- `kernels.LogisticFE.profile` takes the window's centre and, with `means`, returns the block's column sums
+  (`columnSums`: compensated, in canonical row order). `ProfilePasses.solve` takes the centre and `means`, and
+  `ProfilePass` carries the sums and the row count. `ProfileNewton.fit` asks the first pass for them and centres each
+  trial's window at m − v·x̄ᵀΔβ.
+- `SparkProfilePasses`' first pass folds the column sums and the rows with pass A's partials in reduction groups
+  (`ProfileSum`), and reduces them in block order, as S is.
+- **The golden runs.** Six changed, the expected ones: the profile method's on `lfe-shifted`, `lfe-degenerate` and
+  `lfe-zero-events`, at both tolerances; the other 61 kept their bits. On `lfe-shifted` its iterations fell from 7 to 5
+  at the default tolerance (SerBIN's 5) and from 8 to 5 at the tight one (SerBIN's 6); the other changed runs kept
+  theirs. Between the old bits and the new, the estimates moved by at most 1.4·10⁻¹⁵, the intercepts by 3.0·10⁻¹², the
+  standard errors by 7.4·10⁻¹⁶ and the intercepts' variances by 1.4·10⁻¹², far inside T-coef and T-var (plan §6.3).
+- **Tests.** `ProfileNewtonSuite`: the first pass's sums and row count; a shift of the features by +50 and −30 keeps
+  the iterations and passes at both tolerances, and moves only the intercepts. `LogisticProfileSuite`: on
+  `lfe-shifted` the profile method takes no more iterations than SerBIN, at either tolerance.
 
 **The alternative.** Step 6's internal scaling, if it centres the features, removes a common offset for both methods.
 Its scope is not yet decided, and it changes the summation of both models.
